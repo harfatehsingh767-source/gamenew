@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Night Watch - Horror Survival</title>
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --panel: #111111;
+            --border: #2a1a0a;
+            --text: #c4b89a;
+            --accent: #d44a10;
+            --accent2: #f0a030;
+            --danger: #8b0000;
+            --green: #1a3a1a;
+            --camera-bg: #0d0d0d;
+            --button-bg: #1a1a1a;
+            --button-hover: #2a2a2a;
+            --fire-glow: #ff6600;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', 'Consolas', 'Monaco', monospace;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: default;
+            overflow-x: hidden;
+        }
+
+        #game-container {
+            width: 900px;
+            max-width: 98vw;
+            background: var(--bg);
+            border: 3px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 0 60px rgba(180, 80, 10, 0.3), 0 0 120px rgba(0, 0, 0, 0.9);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Static overlay */
+        #static-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0.04;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(255, 255, 255, 0.015) 2px,
+                    rgba(255, 255, 255, 0.015) 3px);
+            animation: staticFlicker 0.08s infinite;
+        }
+        @keyframes staticFlicker {
+            0%,
+            100% {
+                opacity: 0.03;
+            }
+            30% {
+                opacity: 0.06;
+            }
+            60% {
+                opacity: 0.02;
+            }
+            85% {
+                opacity: 0.07;
+            }
+        }
+
+        /* Header */
+        #header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            background: #0d0d0d;
+            border-bottom: 2px solid var(--border);
+            z-index: 10;
+            position: relative;
+        }
+        #header .night-display {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: var(--accent2);
+            letter-spacing: 2px;
+            text-shadow: 0 0 15px var(--accent);
+        }
+        #header .time-display {
+            font-size: 1em;
+            color: var(--text);
+            letter-spacing: 1px;
+        }
+        #time-bar-outer {
+            flex: 1;
+            height: 10px;
+            background: #1a1a1a;
+            border-radius: 5px;
+            margin: 0 15px;
+            border: 1px solid #333;
+            overflow: hidden;
+        }
+        #time-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #3a1a00, #d44a10, #f0a030);
+            border-radius: 5px;
+            transition: width 0.5s;
+            width: 0%;
+        }
+
+        /* Main area */
+        #main-area {
+            display: flex;
+            min-height: 420px;
+            position: relative;
+            z-index: 5;
+        }
+
+        /* Viewport */
+        #viewport {
+            flex: 1;
+            position: relative;
+            background: #000;
+            border-right: 2px solid var(--border);
+            min-height: 420px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        #viewport .scene {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            transition: opacity 0.3s;
+        }
+        #viewport .scene.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #viewport .scene.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Camera scenes */
+        .camera-label {
+            position: absolute;
+            top: 10px;
+            left: 14px;
+            font-size: 0.85em;
+            color: #888;
+            letter-spacing: 2px;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+            z-index: 5;
+        }
+        .camera-static-line {
+            position: absolute;
+            width: 100%;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.03);
+            animation: scanLine 3s linear infinite;
+            pointer-events: none;
+            z-index: 4;
+        }
+        @keyframes scanLine {
+            0% {
+                top: 0%;
+            }
+            100% {
+                top: 100%;
+            }
+        }
+
+        /* Character indicators on cameras */
+        .char-indicator {
+            position: absolute;
+            font-size: 2.5em;
+            filter: drop-shadow(0 0 20px rgba(255, 0, 0, 0.7));
+            animation: charPulse 2s ease-in-out infinite;
+            z-index: 6;
+            transition: all 0.5s;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .char-indicator.watcher-indicator {
+            font-size: 3.5em;
+            filter: drop-shadow(0 0 30px rgba(200, 0, 200, 0.9));
+            animation: watcherPulse 1.5s ease-in-out infinite;
+            cursor: pointer;
+        }
+        @keyframes charPulse {
+            0%,
+            100% {
+                filter: drop-shadow(0 0 15px rgba(255, 0, 0, 0.5));
+            }
+            50% {
+                filter: drop-shadow(0 0 35px rgba(255, 0, 0, 0.95));
+            }
+        }
+        @keyframes watcherPulse {
+            0%,
+            100% {
+                filter: drop-shadow(0 0 20px rgba(180, 0, 180, 0.6));
+                transform: scale(1);
+            }
+            50% {
+                filter: drop-shadow(0 0 50px rgba(220, 0, 220, 1));
+                transform: scale(1.08);
+            }
+        }
+        .char-indicator.hidden-char {
+            opacity: 0.15;
+            filter: drop-shadow(0 0 5px rgba(100, 100, 100, 0.3));
+        }
+        .char-indicator.flashlight-reveal {
+            opacity: 1 !important;
+            filter: drop-shadow(0 0 30px rgba(255, 200, 0, 0.9)) !important;
+            animation: revealFlash 0.4s ease-out;
+        }
+        @keyframes revealFlash {
+            0% {
+                filter: drop-shadow(0 0 60px rgba(255, 255, 255, 1));
+                transform: scale(1.3);
+            }
+            100% {
+                filter: drop-shadow(0 0 30px rgba(255, 200, 0, 0.9));
+                transform: scale(1);
+            }
+        }
+
+        /* Side panel */
+        #side-panel {
+            width: 200px;
+            background: var(--panel);
+            display: flex;
+            flex-direction: column;
+            padding: 8px;
+            gap: 5px;
+            z-index: 5;
+        }
+        #side-panel button {
+            background: var(--button-bg);
+            color: var(--text);
+            border: 1px solid #333;
+            padding: 8px 10px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.8em;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+            border-radius: 3px;
+            text-align: left;
+            position: relative;
+        }
+        #side-panel button:hover {
+            background: var(--button-hover);
+            border-color: #555;
+            color: #fff;
+        }
+        #side-panel button.cam-btn {
+            font-size: 0.75em;
+            padding: 7px 10px;
+        }
+        #side-panel button.cam-btn.active-cam {
+            border-color: var(--accent2);
+            background: #1a1005;
+            color: var(--accent2);
+            box-shadow: 0 0 10px rgba(200, 100, 20, 0.3);
+        }
+        #side-panel button.cam-btn.has-threat {
+            border-color: #600;
+            animation: threatBlink 1s infinite;
+        }
+        @keyframes threatBlink {
+            0%,
+            100% {
+                border-color: #600;
+            }
+            50% {
+                border-color: #d00;
+            }
+        }
+        #side-panel button.action-btn {
+            background: #1a0a00;
+            border-color: #5a2a00;
+            color: #f0a030;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+        #side-panel button.action-btn:hover {
+            background: #2a1500;
+            border-color: #a05010;
+            color: #ffb840;
+            box-shadow: 0 0 15px rgba(200, 100, 20, 0.4);
+        }
+        #side-panel button.action-btn.active-action {
+            background: #3a1a00 !important;
+            border-color: #f0a030 !important;
+            box-shadow: 0 0 25px rgba(255, 150, 30, 0.7) !important;
+            animation: actionGlow 0.5s ease-in-out infinite;
+        }
+        @keyframes actionGlow {
+            0%,
+            100% {
+                box-shadow: 0 0 20px rgba(255, 150, 30, 0.5);
+            }
+            50% {
+                box-shadow: 0 0 40px rgba(255, 180, 40, 1);
+            }
+        }
+        #side-panel .info-row {
+            color: #888;
+            font-size: 0.7em;
+            padding: 4px 8px;
+            letter-spacing: 1px;
+            border-top: 1px solid #1a1a1a;
+            margin-top: 4px;
+            padding-top: 8px;
+        }
+        #campfire-fuel-bar-outer {
+            width: 100%;
+            height: 8px;
+            background: #1a1a1a;
+            border-radius: 4px;
+            border: 1px solid #333;
+            overflow: hidden;
+            margin-top: 2px;
+        }
+        #campfire-fuel-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #4a0000, #cc3300, #ff6600, #ffaa00);
+            border-radius: 4px;
+            transition: width 0.4s;
+            width: 100%;
+        }
+
+        /* Office scene */
+        #office-scene {
+            background: radial-gradient(ellipse at center, #1a1a18 0%, #0a0a08 60%, #000000 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 30px;
+        }
+        #office-scene .desk {
+            width: 70%;
+            height: 80px;
+            background: linear-gradient(180deg, #2a2218, #1a1410);
+            border-radius: 6px 6px 0 0;
+            border-top: 3px solid #3a2a18;
+            position: relative;
+        }
+        #office-scene .monitor-glow {
+            position: absolute;
+            top: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 40px;
+            background: rgba(20, 40, 60, 0.6);
+            border-radius: 5px;
+            box-shadow: 0 0 30px rgba(30, 60, 100, 0.4);
+            animation: monitorFlicker 4s ease-in-out infinite;
+        }
+        @keyframes monitorFlicker {
+            0%,
+            95%,
+            100% {
+                box-shadow: 0 0 30px rgba(30, 60, 100, 0.4);
+            }
+            96% {
+                box-shadow: 0 0 60px rgba(50, 100, 180, 0.9);
+            }
+            97% {
+                box-shadow: 0 0 10px rgba(20, 40, 70, 0.2);
+            }
+        }
+        #office-scene .hallway-left,
+        #office-scene .hallway-right {
+            position: absolute;
+            top: 0;
+            width: 50px;
+            height: 65%;
+            background: #050505;
+            border-radius: 0 0 20px 20px;
+        }
+        #office-scene .hallway-left {
+            left: 30px;
+            border-right: 1px solid #1a1a1a;
+        }
+        #office-scene .hallway-right {
+            right: 30px;
+            border-left: 1px solid #1a1a1a;
+        }
+        #office-scene .office-char {
+            position: absolute;
+            font-size: 3em;
+            bottom: 100px;
+            filter: drop-shadow(0 0 25px rgba(255, 0, 0, 0.8));
+            animation: officeCharApproach 3s ease-in-out infinite;
+            z-index: 5;
+        }
+        @keyframes officeCharApproach {
+            0%,
+            100% {
+                bottom: 130px;
+                opacity: 0.5;
+            }
+            50% {
+                bottom: 90px;
+                opacity: 0.9;
+            }
+        }
+
+        /* Individual camera scene styles */
+        .scene-cam {
+            background: #080808;
+        }
+        #cam1-scene {
+            background: radial-gradient(ellipse at center, #1a1a14 0%, #0a0a06 50%, #000 100%);
+        }
+        #cam1-scene .scene-content {
+            color: #999;
+            font-size: 0.9em;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+        #cam1-scene .trees {
+            font-size: 4em;
+            letter-spacing: 20px;
+            opacity: 0.6;
+            margin-bottom: 10px;
+        }
+        #cam2-scene {
+            background: radial-gradient(ellipse at center 60%, #1a1410 0%, #080808 40%, #000 100%);
+        }
+        #cam2-scene .cave-mouth {
+            width: 160px;
+            height: 180px;
+            background: #000;
+            border-radius: 50% 50% 10% 10%;
+            box-shadow: 0 0 60px rgba(0, 0, 0, 0.9), inset 0 0 40px rgba(20, 10, 5, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 5em;
+            opacity: 0.7;
+        }
+        #cam3-scene {
+            background: linear-gradient(180deg, #0a0a18 0%, #0d0d20 40%, #080810 100%);
+        }
+        #cam3-scene .tower {
+            width: 30px;
+            height: 200px;
+            background: linear-gradient(180deg, #2a1a0a, #1a0e05);
+            border-radius: 3px;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
+        }
+        #cam3-scene .tower-top {
+            width: 50px;
+            height: 30px;
+            background: #1a0e05;
+            border-radius: 3px;
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 2px solid #2a1a0a;
+        }
+        #cam4-scene {
+            background: radial-gradient(ellipse at center 70%, #151010 0%, #080606 50%, #000 100%);
+        }
+        #cam4-scene .house {
+            font-size: 7em;
+            opacity: 0.5;
+            filter: grayscale(60%);
+        }
+        #cam5-scene {
+            background: radial-gradient(ellipse at center 65%, #141210 0%, #080808 50%, #000 100%);
+        }
+        #cam5-scene .swing {
+            font-size: 3em;
+            opacity: 0.4;
+            animation: swingSlow 8s ease-in-out infinite;
+        }
+        @keyframes swingSlow {
+            0%,
+            100% {
+                transform: rotate(-3deg);
+            }
+            50% {
+                transform: rotate(3deg);
+            }
+        }
+        #cam6-scene {
+            background: radial-gradient(ellipse at center 80%, #1a1005 0%, #0a0600 50%, #000 100%);
+        }
+        #cam6-scene .campfire-visual {
+            position: relative;
+            width: 100px;
+            height: 120px;
+        }
+        #cam6-scene .fire-glow-area {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: radial-gradient(circle, rgba(255, 120, 10, 0.7) 0%, rgba(255, 60, 5, 0.3) 40%, transparent 70%);
+            animation: fireGlowAnim 0.6s ease-in-out infinite;
+        }
+        @keyframes fireGlowAnim {
+            0%,
+            100% {
+                transform: translateX(-50%) scale(1);
+                opacity: 0.8;
+            }
+            30% {
+                transform: translateX(-50%) scale(1.2);
+                opacity: 1;
+            }
+            60% {
+                transform: translateX(-50%) scale(0.9);
+                opacity: 0.6;
+            }
+        }
+        #cam6-scene .fire-flames {
+            font-size: 5em;
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            animation: flameDance 0.3s ease-in-out infinite;
+            filter: drop-shadow(0 0 30px #ff6600);
+        }
+        @keyframes flameDance {
+            0%,
+            100% {
+                transform: translateX(-50%) scaleY(1);
+            }
+            25% {
+                transform: translateX(-50%) scaleY(1.15) translateY(-3px);
+            }
+            50% {
+                transform: translateX(-50%) scaleY(0.9) translateY(-1px);
+            }
+            75% {
+                transform: translateX(-50%) scaleY(1.1) translateY(-4px);
+            }
+        }
+        #cam6-scene .fire-low .fire-flames {
+            font-size: 2.5em;
+            filter: drop-shadow(0 0 10px #993300);
+            animation: flameDanceLow 0.8s ease-in-out infinite;
+        }
+        @keyframes flameDanceLow {
+            0%,
+            100% {
+                transform: translateX(-50%) scaleY(1);
+            }
+            50% {
+                transform: translateX(-50%) scaleY(0.7);
+            }
+        }
+        #cam6-scene .fire-low .fire-glow-area {
+            background: radial-gradient(circle, rgba(255, 60, 5, 0.3) 0%, rgba(150, 20, 0, 0.1) 40%, transparent 70%);
+            animation: fireGlowAnimLow 1.5s ease-in-out infinite;
+        }
+        @keyframes fireGlowAnimLow {
+            0%,
+            100% {
+                transform: translateX(-50%) scale(0.6);
+                opacity: 0.4;
+            }
+            50% {
+                transform: translateX(-50%) scale(0.8);
+                opacity: 0.7;
+            }
+        }
+
+        /* Flashlight overlay */
+        #flashlight-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+            background: radial-gradient(circle at center, transparent 0%, transparent 25%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.85) 100%);
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        #flashlight-overlay.on {
+            opacity: 1;
+        }
+        #flashlight-beam {
+            position: absolute;
+            pointer-events: none;
+            z-index: 21;
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 240, 200, 0.35) 0%, rgba(255, 200, 100, 0.1) 40%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.1s;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: screen;
+        }
+        #flashlight-beam.on {
+            opacity: 1;
+        }
+
+        /* Jumpscare overlay */
+        #jumpscare-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.05s;
+        }
+        #jumpscare-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+            animation: jumpscareShake 0.3s ease-out;
+        }
+        @keyframes jumpscareShake {
+            0%,
+            100% {
+                transform: translate(0, 0);
+            }
+            10% {
+                transform: translate(-15px, 10px);
+            }
+            20% {
+                transform: translate(15px, -10px);
+            }
+            30% {
+                transform: translate(-10px, -8px);
+            }
+            40% {
+                transform: translate(10px, 8px);
+            }
+            50% {
+                transform: translate(-8px, 5px);
+            }
+            60% {
+                transform: translate(8px, -5px);
+            }
+            70% {
+                transform: translate(-5px, 3px);
+            }
+            80% {
+                transform: translate(5px, -3px);
+            }
+            90% {
+                transform: translate(-2px, 1px);
+            }
+        }
+        #jumpscare-face {
+            font-size: 10em;
+            animation: jumpscareZoom 0.3s ease-out;
+            filter: drop-shadow(0 0 40px red);
+        }
+        @keyframes jumpscareZoom {
+            0% {
+                transform: scale(0.1);
+                opacity: 0;
+            }
+            70% {
+                transform: scale(1.3);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        #jumpscare-text {
+            position: absolute;
+            bottom: 40px;
+            color: #ff0000;
+            font-size: 1.5em;
+            letter-spacing: 3px;
+            text-shadow: 0 0 30px red;
+            animation: textBlink 0.5s infinite;
+        }
+        @keyframes textBlink {
+            0%,
+            100% {
+                opacity: 0.7;
+            }
+            50% {
+                opacity: 1;
+            }
+        }
+
+        /* Message overlay */
+        #message-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 150;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+        #message-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #message-overlay h2 {
+            color: var(--accent2);
+            font-size: 2em;
+            letter-spacing: 3px;
+            text-shadow: 0 0 30px var(--accent);
+            margin-bottom: 15px;
+        }
+        #message-overlay p {
+            color: var(--text);
+            font-size: 1em;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+        }
+        #message-overlay button {
+            background: #1a0a00;
+            color: var(--accent2);
+            border: 2px solid var(--accent);
+            padding: 12px 30px;
+            font-family: inherit;
+            font-size: 1.1em;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+        #message-overlay button:hover {
+            background: #2a1500;
+            box-shadow: 0 0 25px rgba(200, 100, 20, 0.6);
+            color: #fff;
+        }
+
+        /* Red vignette for danger */
+        #danger-vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 18;
+            background: radial-gradient(ellipse at center, transparent 40%, rgba(120, 0, 0, 0.3) 70%, rgba(80, 0, 0, 0.6) 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #danger-vignette.active {
+            opacity: 1;
+            animation: vignettePulse 1s infinite;
+        }
+        @keyframes vignettePulse {
+            0%,
+            100% {
+                opacity: 0.5;
+            }
+            50% {
+                opacity: 0.85;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 750px) {
+            #main-area {
+                flex-direction: column;
+                min-height: auto;
+            }
+            #viewport {
+                min-height: 300px;
+                border-right: none;
+                border-bottom: 2px solid var(--border);
+            }
+            #side-panel {
+                width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 3px;
+                padding: 5px;
+            }
+            #side-panel button {
+                flex: 1;
+                min-width: 55px;
+                font-size: 0.65em;
+                padding: 5px 6px;
+                text-align: center;
+            }
+            #side-panel button.cam-btn {
+                font-size: 0.6em;
+                padding: 4px 5px;
+            }
+            #side-panel .info-row {
+                width: 100%;
+                font-size: 0.6em;
+            }
+            #header {
+                flex-wrap: wrap;
+                gap: 5px;
+                padding: 8px 10px;
+            }
+            #header .night-display {
+                font-size: 1em;
+            }
+            #time-bar-outer {
+                margin: 0 5px;
+                height: 7px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Static overlay -->
+        <div id="static-overlay"></div>
+
+        <!-- Header -->
+        <div id="header">
+            <span class="night-display" id="night-label">NIGHT 1</span>
+            <div id="time-bar-outer"><div id="time-bar-inner"></div></div>
+            <span class="time-display" id="time-label">12:00 AM</span>
+        </div>
+
+        <!-- Main area -->
+        <div id="main-area">
+            <!-- Viewport -->
+            <div id="viewport">
+                <!-- Office Scene -->
+                <div class="scene active" id="office-scene">
+                    <div class="monitor-glow"></div>
+                    <div class="hallway-left"></div>
+                    <div class="hallway-right"></div>
+                    <div class="desk"></div>
+                    <div class="office-char" id="office-threat" style="display:none;">👁️</div>
+                </div>
+
+                <!-- Camera 1 - Near You -->
+                <div class="scene scene-cam hidden" id="cam1-scene">
+                    <div class="camera-label">CAM 01 — NEAR YOU</div>
+                    <div class="camera-static-line"></div>
+                    <div class="scene-content">
+                        <div class="trees">🌲🌲🌲</div>
+                        <div style="color:#777;">Dense treeline... close proximity</div>
+                    </div>
+                    <div class="char-indicator hidden-char" id="char-cam1" style="bottom:30px;right:40px;">👤</div>
+                </div>
+
+                <!-- Camera 2 - The Cave -->
+                <div class="scene scene-cam hidden" id="cam2-scene">
+                    <div class="camera-label">CAM 02 — THE CAVE</div>
+                    <div class="camera-static-line"></div>
+                    <div class="cave-mouth" style="position:relative;">
+                        <span style="opacity:0.3;">🕳️</span>
+                    </div>
+                    <div class="char-indicator hidden-char" id="char-cam2a" style="bottom:50px;left:60px;">🦌</div>
+                    <div class="char-indicator hidden-char" id="char-cam2b" style="bottom:80px;right:50px;">🦊</div>
+                </div>
+
+                <!-- Camera 3 - Watchtower -->
+                <div class="scene scene-cam hidden" id="cam3-scene">
+                    <div class="camera-label">CAM 03 — WATCHTOWER</div>
+                    <div class="camera-static-line"></div>
+                    <div class="tower" style="position:relative;">
+                        <div class="tower-top"></div>
+                    </div>
+                    <div class="char-indicator hidden-char" id="char-cam3" style="top:20px;left:50%;transform:translateX(-50%);">🎭</div>
+                </div>
+
+                <!-- Camera 4 - Abandoned Wooden House -->
+                <div class="scene scene-cam hidden" id="cam4-scene">
+                    <div class="camera-label">CAM 04 — ABANDONED HOUSE</div>
+                    <div class="camera-static-line"></div>
+                    <div class="house">🏚️</div>
+                    <div class="char-indicator hidden-char" id="char-cam4" style="bottom:40px;left:45%;">👤</div>
+                </div>
+
+                <!-- Camera 5 - Abandoned Park -->
+                <div class="scene scene-cam hidden" id="cam5-scene">
+                    <div class="camera-label">CAM 05 — ABANDONED PARK</div>
+                    <div class="camera-static-line"></div>
+                    <div class="swing">🎠</div>
+                    <div style="color:#555;font-size:0.8em;">Rusted playground...</div>
+                    <div class="char-indicator hidden-char" id="char-cam5" style="bottom:60px;right:30px;">👤</div>
+                </div>
+
+                <!-- Camera 6 - Campfire -->
+                <div class="scene scene-cam hidden" id="cam6-scene">
+                    <div class="camera-label">CAM 06 — CAMPFIRE</div>
+                    <div class="camera-static-line"></div>
+                    <div class="campfire-visual" id="campfire-visual">
+                        <div class="fire-glow-area"></div>
+                        <div class="fire-flames">🔥</div>
+                    </div>
+                    <div style="color:#aa6633;font-size:0.8em;margin-top:10px;">Keep the fire alive...</div>
+                    <button id="refuel-btn"
+                    style="position:absolute;bottom:15px;left:50%;transform:translateX(-50%);z-index:30;
+                    background:#3a1a00;color:#f0a030;border:2px solid #a05010;padding:8px 20px;
+                    font-family:inherit;font-size:0.85em;letter-spacing:2px;cursor:pointer;border-radius:3px;
+                    transition:all 0.2s;">
+                    ⛽ REFUEL FIRE
+                </button>
+            </div>
+
+            <!-- Flashlight beam -->
+            <div id="flashlight-beam"></div>
+            <!-- Flashlight dark overlay -->
+            <div id="flashlight-overlay"></div>
+            <!-- Danger vignette -->
+            <div id="danger-vignette"></div>
+        </div>
+
+        <!-- Side panel -->
+        <div id="side-panel">
+            <button class="cam-btn active-cam" data-cam="0">🏠 OFFICE</button>
+            <button class="cam-btn" data-cam="1">📷 CAM 01 — Near You</button>
+            <button class="cam-btn" data-cam="2">📷 CAM 02 — Cave</button>
+            <button class="cam-btn" data-cam="3">📷 CAM 03 — Watchtower</button>
+            <button class="cam-btn" data-cam="4">📷 CAM 04 — Abandoned House</button>
+            <button class="cam-btn" data-cam="5">📷 CAM 05 — Abandoned Park</button>
+            <button class="cam-btn" data-cam="6">📷 CAM 06 — Campfire 🔥</button>
+            <div class="info-row">CAMPFIRE FUEL:</div>
+            <div id="campfire-fuel-bar-outer"><div id="campfire-fuel-bar-inner"></div></div>
+            <div class="info-row" style="margin-top:8px;">ACTIONS:</div>
+            <button class="action-btn" id="flashlight-btn">🔦 FLASHLIGHT</button>
+            <button class="action-btn" id="beartrap-btn">🪤 BEAR TRAP</button>
+            <div class="info-row" style="font-size:0.6em;color:#666;">Flashlight wards Skinwalker<br>Bear Trap catches Wendigo<br>Keep Campfire alive!</div>
+        </div>
+    </div>
+
+    <!-- Jumpscare overlay -->
+    <div id="jumpscare-overlay">
+        <div id="jumpscare-face">💀</div>
+        <div id="jumpscare-text">YOU DIED</div>
+    </div>
+
+    <!-- Message overlay -->
+    <div id="message-overlay">
+        <h2 id="message-title"></h2>
+        <p id="message-sub"></p>
+        <button id="message-btn">CONTINUE</button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // === DOM ELEMENTS ===
+        const viewport = document.getElementById('viewport');
+        const allScenes = viewport.querySelectorAll('.scene');
+        const officeScene = document.getElementById('office-scene');
+        const camScenes = {
+            1: document.getElementById('cam1-scene'),
+            2: document.getElementById('cam2-scene'),
+            3: document.getElementById('cam3-scene'),
+            4: document.getElementById('cam4-scene'),
+            5: document.getElementById('cam5-scene'),
+            6: document.getElementById('cam6-scene'),
+        };
+        const charIndicators = {
+            'cam1': document.getElementById('char-cam1'),
+            'cam2a': document.getElementById('char-cam2a'),
+            'cam2b': document.getElementById('char-cam2b'),
+            'cam3': document.getElementById('char-cam3'),
+            'cam4': document.getElementById('char-cam4'),
+            'cam5': document.getElementById('char-cam5'),
+        };
+        const officeThreat = document.getElementById('office-threat');
+        const flashlightOverlay = document.getElementById('flashlight-overlay');
+        const flashlightBeam = document.getElementById('flashlight-beam');
+        const dangerVignette = document.getElementById('danger-vignette');
+        const jumpscareOverlay = document.getElementById('jumpscare-overlay');
+        const jumpscareFace = document.getElementById('jumpscare-face');
+        const jumpscareText = document.getElementById('jumpscare-text');
+        const messageOverlay = document.getElementById('message-overlay');
+        const messageTitle = document.getElementById('message-title');
+        const messageSub = document.getElementById('message-sub');
+        const messageBtn = document.getElementById('message-btn');
+        const timeBarInner = document.getElementById('time-bar-inner');
+        const timeLabel = document.getElementById('time-label');
+        const nightLabel = document.getElementById('night-label');
+        const fuelBarInner = document.getElementById('campfire-fuel-bar-inner');
+        const refuelBtn = document.getElementById('refuel-btn');
+        const flashlightBtn = document.getElementById('flashlight-btn');
+        const beartrapBtn = document.getElementById('beartrap-btn');
+        const campfireVisual = document.getElementById('campfire-visual');
+        const allCamBtns = document.querySelectorAll('#side-panel button.cam-btn');
+        const officeBtn = document.querySelector('#side-panel button[data-cam="0"]');
+
+        // === GAME STATE ===
+        const state = {
+            night: 1,
+            maxNights: 5,
+            currentCamera: 0, // 0 = office
+            campfireFuel: 100,
+            campfireMaxFuel: 100,
+            campfireDrainRate: 1.8,
+            flashlightOn: false,
+            bearTrapSet: false,
+            bearTrapReady: true,
+            gameOver: false,
+            nightComplete: false,
+            gameLoopInterval: null,
+            nightProgress: 0, // 0-100, when 100 = dawn
+            nightLength: 55, // ticks to complete night
+            tickCount: 0,
+            ticksPerSecond: 1.0,
+            // Character positions (camera number, 0=office, -1=nowhere)
+            mimicPos: 3,
+            wendigoPos: 2,
+            skinwalkerPos: 2,
+            skinwalkerHidden: true,
+            watcherPos: -1,
+            watcherActive: false,
+            watcherClicked: false,
+            watcherVisible: false,
+            // Movement cooldowns
+            wendigoMoveCooldown: 0,
+            skinwalkerMoveCooldown: 0,
+            mimicMoveCooldown: 0,
+            watcherMoveCooldown: 0,
+            // Attack flags
+            wendigoAttacking: false,
+            skinwalkerAttacking: false,
+            mimicAttacking: false,
+            watcherAttacking: false,
+            // Office threat
+            officeThreatType: null,
+            officeThreatTimer: 0,
+            // Refuel cooldown
+            refuelCooldown: 0,
+            // Difficulty multipliers
+            difficultyMult: 1.0,
+            characterSpeedMult: 1.0,
+        };
+
+        // === HELPER FUNCTIONS ===
+        function switchCamera(camNum) {
+            if (state.gameOver || state.nightComplete) return;
+            state.currentCamera = camNum;
+            // Update scenes
+            allScenes.forEach(s => s.classList.add('hidden'));
+            allScenes.forEach(s => s.classList.remove('active'));
+            if (camNum === 0) {
+                officeScene.classList.remove('hidden');
+                officeScene.classList.add('active');
+            } else {
+                camScenes[camNum].classList.remove('hidden');
+                camScenes[camNum].classList.add('active');
+            }
+            // Update camera buttons
+            allCamBtns.forEach(b => b.classList.remove('active-cam'));
+            const targetBtn = document.querySelector(`#side-panel button[data-cam="${camNum}"]`);
+            if (targetBtn) targetBtn.classList.add('active-cam');
+            // Hide refuel btn unless on cam 6
+            refuelBtn.style.display = (camNum === 6) ? 'block' : 'none';
+            // Update flashlight overlay
+            updateFlashlightVisual();
+            // Update character visibility
+            updateAllCharacterVisibility();
+        }
+
+        function updateFlashlightVisual() {
+            if (state.flashlightOn) {
+                flashlightOverlay.classList.add('on');
+                flashlightBeam.classList.add('on');
+            } else {
+                flashlightOverlay.classList.remove('on');
+                flashlightBeam.classList.remove('on');
+            }
+        }
+
+        function updateAllCharacterVisibility() {
+            // Update character indicators on cameras
+            for (const [key, el] of Object.entries(charIndicators)) {
+                if (!el) continue;
+                let charPos = -1;
+                let isHidden = false;
+                if (key === 'cam1') { charPos = getCharAtCamera(1);
+                    isHidden = (charPos === 'skinwalker' && state.skinwalkerHidden) || (charPos ===
+                        'watcher' && !state.watcherVisible); } else if (key === 'cam2a') { charPos =
+                        getCharAtCamera(2, 'wendigo');
+                    isHidden = false; } else if (key === 'cam2b') { charPos = getCharAtCamera(2, 'skinwalker');
+                    isHidden = state.skinwalkerHidden; } else if (key === 'cam3') { charPos = getCharAtCamera(3);
+                    isHidden = false; } else if (key === 'cam4') { charPos = getCharAtCamera(4);
+                    isHidden = (charPos === 'skinwalker' && state.skinwalkerHidden) || (charPos === 'watcher' && !
+                        state.watcherVisible); } else if (key === 'cam5') { charPos = getCharAtCamera(5);
+                    isHidden = (charPos === 'skinwalker' && state.skinwalkerHidden) || (charPos === 'watcher' && !
+                        state.watcherVisible); }
+
+                if (charPos && charPos !== 'none') {
+                    el.style.display = 'block';
+                    if (isHidden && !state.flashlightOn) {
+                        el.classList.add('hidden-char');
+                        el.classList.remove('flashlight-reveal');
+                    } else if (isHidden && state.flashlightOn && state.currentCamera === getCameraFromKey(key)) {
+                        el.classList.remove('hidden-char');
+                        el.classList.add('flashlight-reveal');
+                    } else if (!isHidden) {
+                        el.classList.remove('hidden-char', 'flashlight-reveal');
+                    }
+                    // Update emoji
+                    if (charPos === 'wendigo') el.textContent = '🦌';
+                    else if (charPos === 'skinwalker') el.textContent = '🦊';
+                    else if (charPos === 'mimic') el.textContent = '🎭';
+                    else if (charPos === 'watcher') {
+                        el.textContent = '👁️';
+                        el.classList.add('watcher-indicator');
+                    } else el.textContent = '👤';
+                    if (charPos !== 'watcher') el.classList.remove('watcher-indicator');
+                } else {
+                    el.style.display = 'none';
+                    el.classList.remove('watcher-indicator');
+                }
+            }
+            // Update office threat
+            updateOfficeThreat();
+            // Update cam button threat indicators
+            updateCamButtonThreats();
+        }
+
+        function getCameraFromKey(key) {
+            if (key === 'cam1') return 1;
+            if (key === 'cam2a' || key === 'cam2b') return 2;
+            if (key === 'cam3') return 3;
+            if (key === 'cam4') return 4;
+            if (key === 'cam5') return 5;
+            return -1;
+        }
+
+        function getCharAtCamera(camNum, specificChar = null) {
+            const chars = [];
+            if (state.mimicPos === camNum) chars.push('mimic');
+            if (state.wendigoPos === camNum) chars.push('wendigo');
+            if (state.skinwalkerPos === camNum) chars.push('skinwalker');
+            if (state.watcherPos === camNum && state.watcherActive) chars.push('watcher');
+            if (specificChar) {
+                return chars.includes(specificChar) ? specificChar : 'none';
+            }
+            return chars.length > 0 ? chars[0] : 'none';
+        }
+
+        function updateOfficeThreat() {
+            if (state.wendigoPos === 0 && !state.bearTrapSet) {
+                officeThreat.style.display = 'block';
+                officeThreat.textContent = '🦌';
+                officeThreat.style.left = '80px';
+                state.officeThreatType = 'wendigo';
+                state.officeThreatTimer = 3;
+            } else if (state.skinwalkerPos === 0 && !state.flashlightOn) {
+                officeThreat.style.display = 'block';
+                officeThreat.textContent = '🦊';
+                officeThreat.style.right = '80px';
+                officeThreat.style.left = 'auto';
+                state.officeThreatType = 'skinwalker';
+                state.officeThreatTimer = 3;
+            } else if (state.watcherPos === 0 && state.watcherActive) {
+                officeThreat.style.display = 'block';
+                officeThreat.textContent = '👁️';
+                officeThreat.style.left = '50%';
+                officeThreat.style.right = 'auto';
+                officeThreat.style.transform = 'translateX(-50%)';
+                officeThreat.classList.add('watcher-indicator');
+                state.officeThreatType = 'watcher';
+                state.officeThreatTimer = 5;
+            } else if (state.mimicPos === 0 && state.campfireFuel <= 0) {
+                officeThreat.style.display = 'block';
+                officeThreat.textContent = '🎭';
+                officeThreat.style.left = '50%';
+                officeThreat.style.right = 'auto';
+                officeThreat.style.transform = 'translateX(-50%)';
+                state.officeThreatType = 'mimic';
+                state.officeThreatTimer = 2;
+            } else {
+                officeThreat.style.display = 'none';
+                officeThreat.classList.remove('watcher-indicator');
+                officeThreat.style.transform = '';
+                if (state.officeThreatTimer <= 0 && state.officeThreatType &&
+                    state.officeThreatType !== 'wendigo' && state.officeThreatType !== 'skinwalker') {
+                    state.officeThreatType = null;
+                }
+            }
+        }
+
+        function updateCamButtonThreats() {
+            allCamBtns.forEach(b => {
+                const cam = parseInt(b.dataset.cam);
+                if (cam === 0) return;
+                b.classList.remove('has-threat');
+                const chars = [];
+                if (state.mimicPos === cam) chars.push('mimic');
+                if (state.wendigoPos === cam) chars.push('wendigo');
+                if (state.skinwalkerPos === cam) chars.push('skinwalker');
+                if (state.watcherPos === cam && state.watcherActive) chars.push('watcher');
+                if (chars.length > 0) {
+                    b.classList.add('has-threat');
+                }
+            });
+        }
+
+        function updateFuelBar() {
+            const pct = Math.max(0, (state.campfireFuel / state.campfireMaxFuel) * 100);
+            fuelBarInner.style.width = pct + '%';
+            if (pct < 25) {
+                fuelBarInner.style.background = 'linear-gradient(90deg, #4a0000, #990000, #cc3300)';
+                campfireVisual.classList.add('fire-low');
+            } else if (pct < 50) {
+                fuelBarInner.style.background = 'linear-gradient(90deg, #5a1a00, #cc4400, #ff7700)';
+                campfireVisual.classList.remove('fire-low');
+            } else {
+                fuelBarInner.style.background = 'linear-gradient(90deg, #3a1a00, #cc3300, #ff6600, #ffaa00)';
+                campfireVisual.classList.remove('fire-low');
+            }
+        }
+
+        function updateTimeDisplay() {
+            const pct = Math.min(100, (state.nightProgress / state.nightLength) * 100);
+            timeBarInner.style.width = pct + '%';
+            const hour = Math.floor(12 - (state.nightProgress / state.nightLength) * 6);
+            const min = Math.floor((state.nightProgress / state.nightLength) * 360) % 60;
+            const ampm = hour >= 12 ? 'AM' : 'AM';
+            const displayHour = hour === 0 ? 12 : hour;
+            timeLabel.textContent = `${displayHour}:${min.toString().padStart(2,'0')} ${ampm}`;
+            if (pct > 85) {
+                timeLabel.textContent = 'DAWN...';
+                timeLabel.style.color = '#f0a030';
+            } else {
+                timeLabel.style.color = '#c4b89a';
+            }
+        }
+
+        // === GAME ACTIONS ===
+        function toggleFlashlight() {
+            if (state.gameOver || state.nightComplete) return;
+            state.flashlightOn = !state.flashlightOn;
+            updateFlashlightVisual();
+            if (state.flashlightOn) {
+                flashlightBtn.classList.add('active-action');
+            } else {
+                flashlightBtn.classList.remove('active-action');
+            }
+            // If flashlight on and skinwalker is in office or current camera, ward it off
+            if (state.flashlightOn) {
+                if (state.skinwalkerPos === state.currentCamera ||
+                    (state.currentCamera === 0 && state.skinwalkerPos === 0)) {
+                    wardOffSkinwalker();
+                }
+                // If watcher is visible and flashlight is on, allow clicking
+                if (state.watcherActive && state.watcherPos === state.currentCamera) {
+                    state.watcherVisible = true;
+                }
+            }
+            updateAllCharacterVisibility();
+        }
+
+        function wardOffSkinwalker() {
+            state.skinwalkerPos = Math.floor(Math.random() * 3) + 2; // Move back to cam 2-4
+            state.skinwalkerHidden = true;
+            state.skinwalkerMoveCooldown = Math.floor(6 / state.characterSpeedMult);
+            state.skinwalkerAttacking = false;
+            state.officeThreatType = null;
+            officeThreat.style.display = 'none';
+            dangerVignette.classList.remove('active');
+            updateAllCharacterVisibility();
+        }
+
+        function setBearTrap() {
+            if (state.gameOver || state.nightComplete) return;
+            if (!state.bearTrapReady) return;
+            state.bearTrapSet = true;
+            state.bearTrapReady = false;
+            beartrapBtn.classList.add('active-action');
+            beartrapBtn.textContent = '🪤 TRAP SET';
+            // Check if wendigo is in office right now
+            if (state.wendigoPos === 0) {
+                catchWendigo();
+            }
+        }
+
+        function catchWendigo() {
+            state.wendigoPos = Math.floor(Math.random() * 3) + 3; // Move back to cam 3-5
+            state.wendigoMoveCooldown = Math.floor(10 / state.characterSpeedMult);
+            state.wendigoAttacking = false;
+            state.bearTrapSet = false;
+            state.bearTrapReady = true;
+            beartrapBtn.classList.remove('active-action');
+            beartrapBtn.textContent = '🪤 BEAR TRAP';
+            state.officeThreatType = null;
+            officeThreat.style.display = 'none';
+            dangerVignette.classList.remove('active');
+            updateAllCharacterVisibility();
+        }
+
+        function refuelCampfire() {
+            if (state.gameOver || state.nightComplete) return;
+            if (state.refuelCooldown > 0) return;
+            if (state.currentCamera !== 6) return;
+            state.campfireFuel = Math.min(state.campfireMaxFuel, state.campfireFuel + 30);
+            state.refuelCooldown = 3;
+            updateFuelBar();
+            // Brief flash effect
+            const fireGlow = camScenes[6].querySelector('.fire-glow-area');
+            if (fireGlow) {
+                fireGlow.style.transform = 'translateX(-50%) scale(1.8)';
+                fireGlow.style.opacity = '1';
+                setTimeout(() => {
+                    fireGlow.style.transform = 'translateX(-50%) scale(1)';
+                    fireGlow.style.opacity = '0.8';
+                }, 300);
+            }
+        }
+
+        function clickOnWatcher(e) {
+            if (!state.watcherActive || state.gameOver || state.nightComplete) return;
+            if (!state.flashlightOn) return;
+            if (state.watcherPos !== state.currentCamera && !(state.currentCamera === 0 && state.watcherPos === 0))
+                return;
+            // Player clicked on the watcher
+            state.watcherClicked = true;
+            // Flash effect
+            const target = e.target;
+            if (target && target.classList.contains('watcher-indicator')) {
+                target.style.filter = 'drop-shadow(0 0 60px rgba(255,255,255,1))';
+                setTimeout(() => {
+                    target.style.filter = 'drop-shadow(0 0 30px rgba(200,0,200,0.9))';
+                }, 200);
+            }
+            // Now player must press bear trap
+            beartrapBtn.style.animation = 'actionGlow 0.3s ease-in-out infinite';
+            beartrapBtn.style.borderColor = '#ff00ff';
+            beartrapBtn.style.boxShadow = '0 0 30px rgba(200,0,200,0.8)';
+            setTimeout(() => {
+                if (state.watcherClicked && state.bearTrapSet) {
+                    defeatWatcher();
+                }
+            }, 100);
+        }
+
+        function defeatWatcher() {
+            state.watcherPos = -1;
+            state.watcherActive = false;
+            state.watcherClicked = false;
+            state.watcherVisible = false;
+            state.watcherAttacking = false;
+            state.bearTrapSet = false;
+            state.bearTrapReady = true;
+            beartrapBtn.classList.remove('active-action');
+            beartrapBtn.textContent = '🪤 BEAR TRAP';
+            beartrapBtn.style.animation = '';
+            beartrapBtn.style.borderColor = '#5a2a00';
+            beartrapBtn.style.boxShadow = '';
+            state.officeThreatType = null;
+            officeThreat.style.display = 'none';
+            officeThreat.classList.remove('watcher-indicator');
+            dangerVignette.classList.remove('active');
+            updateAllCharacterVisibility();
+            // Brief celebration
+            showQuickMessage('THE WATCHER DEFEATED!', '#ff00ff');
+        }
+
+        function showQuickMessage(msg, color) {
+            const el = document.createElement('div');
+            el.textContent = msg;
+            el.style.cssText = `
+            position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+            color:${color||'#f0a030'};font-size:1.5em;letter-spacing:3px;z-index:50;
+            text-shadow:0 0 20px ${color||'#f0a030'};pointer-events:none;
+            animation:fadeOutMsg 1.5s forwards;font-family:inherit;
+          `;
+            viewport.appendChild(el);
+            setTimeout(() => el.remove(), 1600);
+        }
+        // Add keyframe for quick message
+        const quickMsgStyle = document.createElement('style');
+        quickMsgStyle.textContent =
+            '@keyframes fadeOutMsg{0%{opacity:1;transform:translate(-50%,-50%) scale(1);}70%{opacity:1;}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5);}}';
+        document.head.appendChild(quickMsgStyle);
+
+        // === GAME LOOP ===
+        function gameLoop() {
+            if (state.gameOver || state.nightComplete) return;
+
+            state.tickCount++;
+            state.nightProgress++;
+            state.refuelCooldown = Math.max(0, state.refuelCooldown - 1);
+
+            // Drain campfire
+            state.campfireFuel = Math.max(0, state.campfireFuel - state.campfireDrainRate * state.difficultyMult);
+            updateFuelBar();
+
+            // Check campfire death -> Mimic attacks
+            if (state.campfireFuel <= 0 && !state.mimicAttacking) {
+                state.mimicAttacking = true;
+                state.mimicPos = 0; // Mimic rushes to office
+                triggerJumpscare('mimic');
+                return;
+            }
+
+            // Move characters
+            moveCharacters();
+
+            // Check office threats
+            checkOfficeThreats();
+
+            // Update displays
+            updateAllCharacterVisibility();
+            updateTimeDisplay();
+            updateFuelBar();
+            updateCamButtonThreats();
+
+            // Check night completion
+            if (state.nightProgress >= state.nightLength) {
+                completeNight();
+                return;
+            }
+
+            // Danger vignette
+            if (state.officeThreatType && state.officeThreatTimer > 0) {
+                dangerVignette.classList.add('active');
+            } else if (!state.officeThreatType || state.officeThreatTimer <= 0) {
+                dangerVignette.classList.remove('active');
+            }
+        }
+
+        function moveCharacters() {
+            // Wendigo movement
+            state.wendigoMoveCooldown = Math.max(0, state.wendigoMoveCooldown - 1);
+            if (state.wendigoMoveCooldown <= 0 && !state.wendigoAttacking) {
+                const path = getPathTowardOffice(state.wendigoPos);
+                if (path.length > 0 && Math.random() < 0.4 * state.characterSpeedMult) {
+                    state.wendigoPos = path[Math.floor(Math.random() * Math.min(path.length, 2))];
+                    state.wendigoMoveCooldown = Math.floor((5 + Math.random() * 4) / state.characterSpeedMult);
+                }
+                if (state.wendigoPos === 0 && !state.bearTrapSet) {
+                    state.wendigoAttacking = true;
+                    state.officeThreatType = 'wendigo';
+                    state.officeThreatTimer = Math.floor(4 / state.characterSpeedMult);
+                }
+                if (state.wendigoPos === 0 && state.bearTrapSet) {
+                    catchWendigo();
+                }
+            }
+
+            // Skinwalker movement
+            state.skinwalkerMoveCooldown = Math.max(0, state.skinwalkerMoveCooldown - 1);
+            if (state.skinwalkerMoveCooldown <= 0 && !state.skinwalkerAttacking) {
+                const path = getPathTowardOffice(state.skinwalkerPos);
+                if (path.length > 0 && Math.random() < 0.35 * state.characterSpeedMult) {
+                    state.skinwalkerPos = path[Math.floor(Math.random() * Math.min(path.length, 2))];
+                    state.skinwalkerHidden = Math.random() < 0.7;
+                    state.skinwalkerMoveCooldown = Math.floor((4 + Math.random() * 4) / state.characterSpeedMult);
+                }
+                if (state.skinwalkerPos === 0 && !state.flashlightOn) {
+                    state.skinwalkerAttacking = true;
+                    state.officeThreatType = 'skinwalker';
+                    state.officeThreatTimer = Math.floor(3 / state.characterSpeedMult);
+                }
+                if (state.skinwalkerPos === 0 && state.flashlightOn) {
+                    wardOffSkinwalker();
+                }
+            }
+
+            // Mimic movement (only moves if campfire is low or randomly)
+            state.mimicMoveCooldown = Math.max(0, state.mimicMoveCooldown - 1);
+            if (state.mimicMoveCooldown <= 0 && state.campfireFuel < 40 && !state.mimicAttacking) {
+                if (Math.random() < 0.3 * state.characterSpeedMult) {
+                    const path = getPathTowardOffice(state.mimicPos);
+                    if (path.length > 0) {
+                        state.mimicPos = path[0];
+                        state.mimicMoveCooldown = Math.floor((8 + Math.random() * 5) / state.characterSpeedMult);
+                    }
+                }
+            }
+
+            // Watcher movement (Night 5 only)
+            if (state.watcherActive && !state.watcherAttacking) {
+                state.watcherMoveCooldown = Math.max(0, state.watcherMoveCooldown - 1);
+                if (state.watcherMoveCooldown <= 0) {
+                    if (state.watcherPos === -1) {
+                        state.watcherPos = Math.floor(Math.random() * 4) + 2; // Start at cam 2-5
+                        state.watcherVisible = true;
+                        state.watcherMoveCooldown = Math.floor((6 + Math.random() * 4) / state.characterSpeedMult);
+                    } else {
+                        const path = getPathTowardOffice(state.watcherPos);
+                        if (path.length > 0 && Math.random() < 0.45 * state.characterSpeedMult) {
+                            state.watcherPos = path[Math.floor(Math.random() * Math.min(path.length, 2))];
+                            state.watcherVisible = true;
+                            state.watcherMoveCooldown = Math.floor((5 + Math.random() * 3) / state
+                                .characterSpeedMult);
+                        }
+                    }
+                    if (state.watcherPos === 0) {
+                        state.watcherAttacking = true;
+                        state.officeThreatType = 'watcher';
+                        state.officeThreatTimer = Math.floor(6 / state.characterSpeedMult);
+                    }
+                }
+            }
+        }
+
+        function getPathTowardOffice(currentPos) {
+            // Define paths: cameras closer to office
+            const paths = {
+                6: [5, 4, 3, 2, 1],
+                5: [4, 3, 1, 0],
+                4: [3, 1, 0],
+                3: [1, 0],
+                2: [1, 4, 0],
+                1: [0],
+                0: [],
+                '-1': [2, 3, 4, 5, 6],
+            };
+            return paths[currentPos] || [];
+        }
+
+        function checkOfficeThreats() {
+            if (state.officeThreatTimer > 0) {
+                state.officeThreatTimer--;
+                if (state.officeThreatTimer <= 0) {
+                    // Threat acts
+                    if (state.officeThreatType === 'wendigo' && state.wendigoPos === 0 && !state.bearTrapSet) {
+                        triggerJumpscare('wendigo');
+                    } else if (state.officeThreatType === 'skinwalker' && state.skinwalkerPos === 0 && !state
+                        .flashlightOn) {
+                        triggerJumpscare('skinwalker');
+                    } else if (state.officeThreatType === 'watcher' && state.watcherPos === 0 && !state
+                        .bearTrapSet) {
+                        triggerJumpscare('watcher');
+                    } else if (state.officeThreatType === 'mimic') {
+                        triggerJumpscare('mimic');
+                    } else {
+                        state.officeThreatType = null;
+                        officeThreat.style.display = 'none';
+                        dangerVignette.classList.remove('active');
+                    }
+                }
+            }
+            // Auto-ward skinwalker if flashlight is on and skinwalker in office
+            if (state.skinwalkerPos === 0 && state.flashlightOn && state.currentCamera === 0) {
+                wardOffSkinwalker();
+            }
+            // Auto-catch wendigo if trap set and wendigo in office
+            if (state.wendigoPos === 0 && state.bearTrapSet) {
+                catchWendigo();
+            }
+            // Watcher in office with trap after being clicked
+            if (state.watcherPos === 0 && state.watcherClicked && state.bearTrapSet && state.watcherActive) {
+                defeatWatcher();
+            }
+        }
+
+        function triggerJumpscare(attacker) {
+            if (state.gameOver) return;
+            state.gameOver = true;
+            clearInterval(state.gameLoopInterval);
+            state.gameLoopInterval = null;
+
+            let face = '💀';
+            let text = 'YOU DIED';
+            if (attacker === 'mimic') { face = '🎭';
+                text = 'THE MIMIC GOT YOU'; } else if (attacker === 'wendigo') { face = '🦌';
+                text = 'THE WENDIGO ATTACKED'; } else if (attacker === 'skinwalker') { face = '🦊';
+                text = 'THE SKINWALKER CAUGHT YOU'; } else if (attacker === 'watcher') { face = '👁️';
+                text = 'THE WATCHER CLAIMED YOU'; }
+
+            jumpscareFace.textContent = face;
+            jumpscareText.textContent = text;
+            jumpscareOverlay.classList.add('active');
+            dangerVignette.classList.remove('active');
+            flashlightOverlay.classList.remove('on');
+            flashlightBeam.classList.remove('on');
+            flashlightBtn.classList.remove('active-action');
+            beartrapBtn.classList.remove('active-action');
+
+            // Shake the whole container
+            const container = document.getElementById('game-container');
+            container.style.animation = 'jumpscareShake 0.4s ease-out';
+            setTimeout(() => {
+                container.style.animation = '';
+            }, 400);
+
+            // Allow retry after a moment
+            setTimeout(() => {
+                jumpscareOverlay.style.cursor = 'pointer';
+                jumpscareOverlay.addEventListener('click', restartGame);
+                jumpscareOverlay.title = 'Click to retry';
+            }, 800);
+        }
+
+        function completeNight() {
+            state.nightComplete = true;
+            clearInterval(state.gameLoopInterval);
+            state.gameLoopInterval = null;
+            dangerVignette.classList.remove('active');
+            flashlightOverlay.classList.remove('on');
+            flashlightBeam.classList.remove('on');
+            flashlightBtn.classList.remove('active-action');
+            beartrapBtn.classList.remove('active-action');
+            state.flashlightOn = false;
+            state.bearTrapSet = false;
+            state.bearTrapReady = true;
+            beartrapBtn.textContent = '🪤 BEAR TRAP';
+            beartrapBtn.style.animation = '';
+            beartrapBtn.style.borderColor = '#5a2a00';
+            beartrapBtn.style.boxShadow = '';
+
+            if (state.night >= state.maxNights) {
+                // Game complete!
+                messageTitle.textContent = '🏆 YOU SURVIVED ALL NIGHTS! 🏆';
+                messageSub.textContent = 'The horrors retreat with the dawn... for now.';
+                messageBtn.textContent = 'PLAY AGAIN';
+                messageBtn.onclick = () => {
+                    messageOverlay.classList.remove('active');
+                    resetGame(1);
+                    startNight();
+                };
+            } else {
+                messageTitle.textContent = `YOU SURVIVED NIGHT ${state.night}`;
+                messageSub.textContent = `But Night ${state.night + 1} will be harder...`;
+                messageBtn.textContent = `START NIGHT ${state.night + 1}`;
+                messageBtn.onclick = () => {
+                    messageOverlay.classList.remove('active');
+                    state.night++;
+                    resetGame(state.night);
+                    startNight();
+                };
+            }
+            messageOverlay.classList.add('active');
+        }
+
+        function restartGame() {
+            jumpscareOverlay.classList.remove('active');
+            jumpscareOverlay.style.cursor = 'default';
+            jumpscareOverlay.title = '';
+            jumpscareOverlay.removeEventListener('click', restartGame);
+            resetGame(1);
+            startNight();
+        }
+
+        function resetGame(nightNum) {
+            clearInterval(state.gameLoopInterval);
+            state.gameLoopInterval = null;
+            state.night = nightNum;
+            state.currentCamera = 0;
+            state.campfireFuel = state.campfireMaxFuel;
+            state.campfireDrainRate = 1.5 + (nightNum - 1) * 0.6;
+            state.flashlightOn = false;
+            state.bearTrapSet = false;
+            state.bearTrapReady = true;
+            state.gameOver = false;
+            state.nightComplete = false;
+            state.nightProgress = 0;
+            state.nightLength = 45 + (nightNum - 1) * 10;
+            state.tickCount = 0;
+            state.difficultyMult = 1.0 + (nightNum - 1) * 0.35;
+            state.characterSpeedMult = 1.0 + (nightNum - 1) * 0.3;
+            state.mimicPos = 3;
+            state.wendigoPos = 2;
+            state.skinwalkerPos = 2;
+            state.skinwalkerHidden = true;
+            state.watcherPos = -1;
+            state.watcherActive = (nightNum >= state.maxNights);
+            state.watcherClicked = false;
+            state.watcherVisible = false;
+            state.wendigoMoveCooldown = 4;
+            state.skinwalkerMoveCooldown = 5;
+            state.mimicMoveCooldown = 8;
+            state.watcherMoveCooldown = 6;
+            state.wendigoAttacking = false;
+            state.skinwalkerAttacking = false;
+            state.mimicAttacking = false;
+            state.watcherAttacking = false;
+            state.officeThreatType = null;
+            state.officeThreatTimer = 0;
+            state.refuelCooldown = 0;
+            nightLabel.textContent = `NIGHT ${nightNum}`;
+            if (nightNum >= state.maxNights) {
+                nightLabel.textContent = `NIGHT ${nightNum} — FINAL NIGHT`;
+                nightLabel.style.color = '#ff4444';
+                nightLabel.style.textShadow = '0 0 20px #ff0000';
+            } else {
+                nightLabel.style.color = '#f0a030';
+                nightLabel.style.textShadow = '0 0 15px #d44a10';
+            }
+            timeBarInner.style.width = '0%';
+            timeLabel.textContent = '12:00 AM';
+            timeLabel.style.color = '#c4b89a';
+            updateFuelBar();
+            updateFlashlightVisual();
+            flashlightOverlay.classList.remove('on');
+            flashlightBeam.classList.remove('on');
+            flashlightBtn.classList.remove('active-action');
+            beartrapBtn.classList.remove('active-action');
+            beartrapBtn.textContent = '🪤 BEAR TRAP';
+            beartrapBtn.style.animation = '';
+            beartrapBtn.style.borderColor = '#5a2a00';
+            beartrapBtn.style.boxShadow = '';
+            dangerVignette.classList.remove('active');
+            jumpscareOverlay.classList.remove('active');
+            jumpscareOverlay.style.cursor = 'default';
+            jumpscareOverlay.title = '';
+            jumpscareOverlay.removeEventListener('click', restartGame);
+            messageOverlay.classList.remove('active');
+            officeThreat.style.display = 'none';
+            officeThreat.classList.remove('watcher-indicator');
+            officeThreat.style.transform = '';
+            switchCamera(0);
+            updateAllCharacterVisibility();
+            updateCamButtonThreats();
+            refuelBtn.style.display = 'none';
+            campfireVisual.classList.remove('fire-low');
+        }
+
+        function startNight() {
+            state.gameOver = false;
+            state.nightComplete = false;
+            state.gameLoopInterval = setInterval(gameLoop, 1400); // ~1.4 seconds per tick
+        }
+
+        // === EVENT LISTENERS ===
+        // Camera buttons
+        allCamBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cam = parseInt(btn.dataset.cam);
+                switchCamera(cam);
+            });
+        });
+
+        // Flashlight button
+        flashlightBtn.addEventListener('click', toggleFlashlight);
+
+        // Bear trap button
+        beartrapBtn.addEventListener('click', () => {
+            if (state.gameOver || state.nightComplete) return;
+            if (state.watcherClicked && state.watcherActive && !state.bearTrapSet) {
+                // Player clicked watcher then pressed bear trap
+                setBearTrap();
+                if (state.watcherPos === 0 || (state.watcherPos === state.currentCamera)) {
+                    defeatWatcher();
+                }
+            } else if (!state.bearTrapSet && state.bearTrapReady) {
+                setBearTrap();
+            } else if (state.bearTrapSet) {
+                // Reset trap
+                state.bearTrapSet = false;
+                state.bearTrapReady = true;
+                beartrapBtn.classList.remove('active-action');
+                beartrapBtn.textContent = '🪤 BEAR TRAP';
+            }
+        });
+
+        // Refuel button
+        refuelBtn.addEventListener('click', refuelCampfire);
+
+        // Click on watcher character indicators
+        viewport.addEventListener('click', function(e) {
+            if (!state.watcherActive || state.gameOver || state.nightComplete) return;
+            if (!state.flashlightOn) return;
+            const target = e.target;
+            if (target.classList.contains('watcher-indicator') ||
+                (target.closest && target.closest('.watcher-indicator'))) {
+                const watcherEl = target.classList.contains('watcher-indicator') ? target : target.closest(
+                    '.watcher-indicator');
+                if (state.watcherPos === state.currentCamera ||
+                    (state.currentCamera === 0 && state.watcherPos === 0)) {
+                    clickOnWatcher({ target: watcherEl });
+                }
+            }
+            // Also check if clicking office threat watcher
+            if (target === officeThreat && officeThreat.classList.contains('watcher-indicator') &&
+                state.watcherPos === 0 && state.currentCamera === 0) {
+                clickOnWatcher({ target: officeThreat });
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            if (state.gameOver || state.nightComplete) return;
+            const key = e.key.toLowerCase();
+            if (key === 'f') toggleFlashlight();
+            if (key === 't' || key === 'b') {
+                if (state.watcherClicked && state.watcherActive && !state.bearTrapSet) {
+                    setBearTrap();
+                    if (state.watcherPos === 0 || (state.watcherPos === state.currentCamera)) {
+                        defeatWatcher();
+                    }
+                } else if (!state.bearTrapSet && state.bearTrapReady) {
+                    setBearTrap();
+                } else if (state.bearTrapSet) {
+                    state.bearTrapSet = false;
+                    state.bearTrapReady = true;
+                    beartrapBtn.classList.remove('active-action');
+                    beartrapBtn.textContent = '🪤 BEAR TRAP';
+                }
+            }
+            if (key === 'r' && state.currentCamera === 6) refuelCampfire();
+            if (key >= '0' && key <= '6') {
+                switchCamera(parseInt(key));
+            }
+        });
+
+        // === INITIALIZE ===
+        function init() {
+            resetGame(1);
+            switchCamera(0);
+            updateAllCharacterVisibility();
+            updateFuelBar();
+            updateTimeDisplay();
+            refuelBtn.style.display = 'none';
+            // Show start message
+            messageTitle.textContent = 'NIGHT WATCH';
+            messageSub.textContent =
+                'Survive until dawn. Manage the campfire, watch the cameras, and defend yourself.';
+            messageBtn.textContent = 'START NIGHT 1';
+            messageBtn.onclick = () => {
+                messageOverlay.classList.remove('active');
+                startNight();
+            };
+            messageOverlay.classList.add('active');
+        }
+
+        init();
+
+        console.log('🌙 Night Watch - Horror Survival Game Ready');
+        console.log('📷 Cameras: 1-Near You | 2-Cave | 3-Watchtower | 4-Abandoned House | 5-Abandoned Park | 6-Campfire');
+        console.log('👤 Characters: Mimic (Watchtower) | Wendigo (Cave) | Skinwalker (Cave) | The Watcher (Final Night)');
+        console.log('🔦 Flashlight [F] | 🪤 Bear Trap [T] | ⛽ Refuel Campfire [R] on Cam 6');
+        console.log('📹 Switch cameras with number keys 0-6 or click buttons');
+        console.log('⚠️ Keep the campfire alive! Flash skinwalker! Trap the wendigo!');
+        if (state.maxNights >= 5) {
+            console.log('👁️ On the final night: Turn on flashlight → Click The Watcher → Press bear trap!');
+        }
+    })();
+</script>
+</body>
+</html>
